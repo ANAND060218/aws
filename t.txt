@@ -1,0 +1,394 @@
+⭐ (A) WHAT PYTHON CODE THEY MAY ASK YOU TO WRITE IN LAMBDA
+
+These are the ONLY types of questions they ask in real competitions:
+
+🔥 1. S3 → Lambda → Process File (Very Common)
+
+You upload a file to S3, Lambda reads it, processes it, writes output.
+
+What they may ask:
+
+Read object from S3
+
+Get metadata
+
+Extract text / parse CSV
+
+Resize image
+
+Copy file to another bucket
+
+Trigger SNS email
+
+FULL PYTHON CODE (Production Ready)
+import json
+import boto3
+
+s3 = boto3.client('s3')
+
+def lambda_handler(event, context):
+    # Get bucket + object name from event
+    record = event['Records'][0]
+    bucket = record['s3']['bucket']['name']
+    key = record['s3']['object']['key']
+
+    print(f"Processing file: s3://{bucket}/{key}")
+
+    # Read file
+    file_obj = s3.get_object(Bucket=bucket, Key=key)
+    content = file_obj['Body'].read().decode('utf-8')
+
+    # Example: Convert to uppercase
+    processed = content.upper()
+
+    # Save output to another object
+    output_key = f"processed/{key}"
+    s3.put_object(Bucket=bucket, Key=output_key, Body=processed)
+
+    return {"message": "Processing completed", "saved_to": output_key}
+
+🔥 2. Lambda → SNS (Send Email/SMS Notification)
+
+This is used when:
+
+S3 upload occurs
+
+Error occurs
+
+CloudWatch alarm triggers Lambda
+
+FULL CODE
+import boto3
+
+sns = boto3.client('sns')
+TOPIC_ARN = "arn:aws:sns:us-east-1:123456789012:AlertTopic"
+
+def lambda_handler(event, context):
+    message = "Alert! New event received."
+    sns.publish(
+        TopicArn=TOPIC_ARN,
+        Message=message,
+        Subject="Lambda Notification"
+    )
+    return {"status": "Notification sent"}
+
+🔥 3. API Gateway → Lambda (Return JSON Response)
+
+Used for:
+
+REST API
+
+Login API
+
+Get/Post API
+
+FULL CODE (Clean JSON Response)
+import json
+
+def lambda_handler(event, context):
+    return {
+        "statusCode": 200,
+        "headers": {"Content-Type": "application/json"},
+        "body": json.dumps({"message": "Hello from API!", "status": "ok"})
+    }
+
+🔥 4. Lambda → DynamoDB (Insert/Update/Get records)
+
+They may ask:
+
+Insert competitor ID
+
+Insert score
+
+Fetch user profile
+
+Update record in table
+
+FULL CODE
+import boto3
+import json
+from datetime import datetime
+
+dynamodb = boto3.resource('dynamodb')
+table = dynamodb.Table("Users")
+
+def lambda_handler(event, context):
+    item = {
+        "userId": "123",
+        "name": "Anand",
+        "timestamp": str(datetime.utcnow())
+    }
+
+    table.put_item(Item=item)
+
+    return {"status": "Item inserted", "item": item}
+
+🔥 5. Lambda → RDS (MySQL/PostgreSQL)
+
+Used when:
+
+Private RDS + Lambda inside VPC
+
+Store event logs
+
+Fetch user info
+
+FULL CODE (MySQL Example)
+import pymysql
+import os
+
+# Environment Variables
+host = os.environ['DB_HOST']
+user = os.environ['DB_USER']
+password = os.environ['DB_PASS']
+db = os.environ['DB_NAME']
+
+def lambda_handler(event, context):
+    conn = pymysql.connect(host=host, user=user, password=password, db=db)
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT version()")
+    version = cursor.fetchone()
+
+    conn.close()
+
+    return {"db_version": version[0]}
+
+
+⚠️ Requires Lambda Layer for pymysql.
+(They don’t usually ask complex DB code.)
+
+🔥 6. SQS → Lambda (Process Queue Messages)
+
+Used for:
+
+Background tasks
+
+Batch processing
+
+Decoupled architecture
+
+FULL CODE
+import json
+
+def lambda_handler(event, context):
+    for record in event["Records"]:
+        body = record["body"]
+        print("Processing message:", body)
+
+    return {"status": "Messages processed"}
+
+🔥 7. Scheduled Task (EventBridge → Lambda)
+
+Used for:
+
+Cleanup job
+
+Auto-tagging
+
+Daily report
+
+FULL CODE
+def lambda_handler(event, context):
+    print("Scheduled event triggered")
+    return {"status": "job completed"}
+
+🔥 8. Lambda → S3 (Upload Generated File)
+
+Used to:
+
+Export logs
+
+Create reports
+
+Generate JSON/CSV files
+
+FULL CODE
+import boto3
+import json
+s3 = boto3.client('s3')
+
+def lambda_handler(event, context):
+    data = {"id": 1, "name": "Anand"}
+    
+    s3.put_object(
+        Bucket="my-output-bucket",
+        Key="reports/output.json",
+        Body=json.dumps(data)
+    )
+    
+    return {"status": "File saved to S3"}
+
+🔥 9. Lambda → CloudWatch Logs (Debugging)
+
+You ALWAYS write logs in competitions.
+
+FULL CODE
+def lambda_handler(event, context):
+    print("Execution started")
+    print("Incoming event:", event)
+    return {"status": "ok"}
+
+🔥 10. Lambda Error Handling + DLQ (Most Wanted in Hackathons)
+FULL CODE
+def lambda_handler(event, context):
+    try:
+        x = 10 / 0  # force error
+    except Exception as e:
+        print("Error:", str(e))
+        raise e  # This will send to DLQ if configured
+
+⭐ (B) WHAT TASKS THEY MAY ASK IN PYTHON (OUTSIDE LAMBDA)
+
+Sometimes they ask Python automation like:
+
+Upload file to S3
+
+Download file from S3
+
+Generate presigned URL
+
+Publish message to SNS
+
+Invoke Lambda programmatically
+
+Send email through SES
+
+List EC2 Instances
+
+Stop/start EC2 instances
+
+Here are codes for each.
+
+🔥 1. Python Script: Upload File to S3
+import boto3
+
+s3 = boto3.client('s3')
+s3.upload_file('local.txt', 'mybucket', 'uploaded.txt')
+
+🔥 2. Generate Presigned Upload URL
+import boto3
+
+s3 = boto3.client('s3')
+
+url = s3.generate_presigned_url(
+    'put_object',
+    Params={'Bucket': 'mybucket', 'Key': 'upload.txt'},
+    ExpiresIn=3600
+)
+
+print(url)
+
+🔥 3. List EC2 Instances
+import boto3
+
+ec2 = boto3.client('ec2')
+resp = ec2.describe_instances()
+
+for r in resp['Reservations']:
+    for i in r['Instances']:
+        print(i['InstanceId'], i['State']['Name'])
+
+🔥 4. Start All Stopped EC2 Instances
+import boto3
+
+ec2 = boto3.client('ec2')
+resp = ec2.describe_instances(Filters=[
+    {'Name': 'instance-state-name', 'Values': ['stopped']}
+])
+
+ids = [i['InstanceId'] for r in resp['Reservations'] for i in r['Instances']]
+ec2.start_instances(InstanceIds=ids)
+print("Started:", ids)
+
+⭐ (C) WHAT PYTHON FILES YOU SHOULD UPLOAD TO GITHUB FOR HACKATHON
+
+You should create a GitHub repo containing:
+
+lambda-functions/
+    s3_processor.py
+    sns_notifier.py
+    api_handler.py
+    dynamodb_handler.py
+    rds_connect.py
+    sqs_processor.py
+    scheduler_task.py
+scripts/
+    upload_to_s3.py
+    presign_url.py
+    start_ec2.py
+    stop_ec2.py
+    list_instances.py
+    sns_publish.py
+
+
+This will allow you to clone and use them instantly during hackathon.
+
+⭐ (D) WHAT TYPE OF PYTHON QUESTIONS THEY WILL ASK YOU IN HACKATHON
+
+Here are the exact realistic questions based on WorldSkills patterns:
+
+1. When an object is uploaded to S3, send an email notification.
+
+S3 → Lambda → SNS
+
+Python code must read event + publish to SNS
+
+2. Create a REST API that returns JSON.
+
+API Gateway → Lambda
+
+Python must return JSON response
+
+3. Insert competitor ID into DynamoDB.
+
+Lambda → DynamoDB.put_item
+
+Return success message
+
+4. Generate presigned URL for uploading files.
+
+Python/boto3 script
+
+Give URL in output
+
+5. Process SQS messages and store results in S3.
+
+SQS → Lambda
+
+Lambda writes to S3
+
+6. Scheduled cleanup job.
+
+EventBridge → Lambda
+
+Python deletes old S3 files
+
+7. Lambda resizing images
+
+S3 → Lambda → S3
+
+Uses Pillow library
+(Not always asked but possible)
+
+8. Log metadata of uploaded files to DynamoDB
+
+S3 → Lambda
+
+Extract bucket + key + size
+
+Insert into DB
+
+⭐ If You Want: I Can Create Your FULL GitHub Repository
+
+I will generate:
+
+✔️ 20 Lambda functions
+✔️ 15 boto3 automation scripts
+✔️ Folder structure
+✔️ Readme documentation
+✔️ Ready-to-deploy templates
+
+Just tell me:
+
+👉 “Create full GitHub repo with all Python codes”
